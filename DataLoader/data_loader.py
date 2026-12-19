@@ -9,7 +9,7 @@ import os
 from copy import deepcopy
 #from ldc.common.series import TimeSeries, FrequencySeries, TDI
 #from ldc.common.tools import window
-from MojitoProcessor import process_pipeline
+from MojitoProcessor import SignalProcessor, process_pipeline
 from mojito import MojitoL1File
 from globalGB.search_utils_GB import GBConfig
 from globalGB.config import mojito_preprocessing_pipeline_kwargs
@@ -376,8 +376,6 @@ class LISADataLoader:
                 },
             }
         #Simon End
-
-
         #print(channel_combination)
         #print("X")
         #print(data["tdis"]["X"])
@@ -398,22 +396,31 @@ class LISADataLoader:
         if filter_kwargs["lowpass_cutoff"] == Nyquist_data:
             filter_kwargs["lowpass_cutoff"] = None
 
-        processed_segments = process_pipeline(
-            data,
-            downsample_kwargs=downsample_kwargs,
-            filter_kwargs=filter_kwargs,
-            trim_kwargs=trim_kwargs,
-            window_kwargs=window_kwargs,
-            channels=self.channel_combination,
-        )
+        if getattr(self.config, "preprocessing", True):
+            print("Performing preprocessing")
+            processed_segments = process_pipeline(
+                data,
+                downsample_kwargs=downsample_kwargs,
+                filter_kwargs=filter_kwargs,
+                trim_kwargs=trim_kwargs,
+                window_kwargs=window_kwargs,
+                channels=self.channel_combination,
+            )
 
-        td = processed_segments["segment0"]
+            td = processed_segments["segment0"]
+
+        else:
+            print("No preprocessing")
+            td = SignalProcessor(
+                {ch: data["tdis"][ch] for ch in self.channel_combination},
+                fs=data["fs"],
+                t0=float(data["t_tdi"][0]),
+            ) 
+
         print (td)
         print (td.data.keys())
         print (td.dt, td.fs)
-        print (td.t0)
-        
-
+        print (td.t0)        
 
         # Convert from frequency to fractional frequency
         self.CENTRAL_FREQ = data["metadata"]["laser_frequency"]

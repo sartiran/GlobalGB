@@ -103,6 +103,7 @@ class GBSearchRunner:
         # (in particular the optimisers in `search_utils_GB`).
         np.random.seed(self.cfg.seed)
 
+        self.window = getattr(self.cfg, "window", None)
         self.tdi_ts = None
         self.tdi_fs = None
         self.Tobs = None
@@ -301,7 +302,7 @@ class GBSearchRunner:
             t_obs=self.waveform_args["Tobs"],
             t0=self.waveform_args["t0"],
             n=1024,
-            window=jaxgb_window(self.cfg.dt, 1024)
+            window=jaxgb_window(self.cfg.dt, 1024, self.window)
         )
         # search = GB_Searcher(
         #     self.tdi_fs,
@@ -500,6 +501,7 @@ class GBSearchRunner:
             channel_combination=self.cfg.channel_combination,
             max_signals_per_window=max_signals_per_window,
             found_sources_previous=found_sources_sorted_initial,
+            window=self.window,
         )
 
         start = time.time()

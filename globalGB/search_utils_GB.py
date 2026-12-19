@@ -113,10 +113,11 @@ class GBConfig:
         for key, value in config.items():
             setattr(self, key, value)
 
-def jaxgb_window(dt, bsize):
-    _win = mojito_preprocessing_pipeline_kwargs(dt)["window_kwargs"]
-    return get_window((_win["window"], _win["alpha"]), bsize)
-
+def jaxgb_window(dt, bsize, win=None):
+    if win is None:
+        win = mojito_preprocessing_pipeline_kwargs(dt)["window_kwargs"]
+        win = (win["window"], win["alpha"])
+    return get_window(tuple(win), bsize)
 
 def scaletooriginal_jax(previous_max, boundaries):
     """
@@ -513,6 +514,7 @@ class GB_Searcher:
         noise_model=None,
         recombination=0.75,
         update_noise=True,
+        window=None,
     ):
         # Use module-level parameter definitions
         self.intrinsic_parameters = ['Declination', 'RightAscension', 'Frequency', 'FrequencyDerivative']
@@ -531,6 +533,7 @@ class GB_Searcher:
         M_chirp_upper_boundary = (chandrasekhar_limit**2)**(3/5)/(2*chandrasekhar_limit)**(1/5)
         self.padding = max_signal_bandwidth(lower_frequency, Tobs, chandrasekhar_limit)/2
         self.frequency_T_threshold = 19.1*10**-3/2
+        self.window = window
 
 
         self.use_T_component = False
@@ -575,7 +578,7 @@ class GB_Searcher:
                 t_obs=waveform_args['Tobs'],
                 t0=waveform_args['t0'],
                 n=self.N,
-                window=jaxgb_window(self.dt, self.N)
+                window=jaxgb_window(self.dt, self.N, self.window)
             )
             # Create JIT-compiled version
             @jax.jit
@@ -1507,6 +1510,7 @@ class Segment_GB_Searcher:
         channel_combination="AET",
         found_sources_previous=None,
         subtract_neighbors=False,
+        window=None,
     ):
         self.tdi_fs = tdi_fs
         self.Tobs = Tobs
@@ -1517,6 +1521,7 @@ class Segment_GB_Searcher:
         self.dt = dt
         self.SNR_threshold = SNR_threshold
         self.subtract_neighbors = subtract_neighbors
+        self.window=window
 
     def search(self, lower_frequency, upper_frequency):
         found_sources = []
@@ -1527,7 +1532,7 @@ class Segment_GB_Searcher:
 
         # use found sources from previous search to get initial guess
         if len(self.found_sources_previous) > 0:
-            search = GB_Searcher(tdi_fs_search,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination)
+            search = GB_Searcher(tdi_fs_search,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination, window=self.window)
             if self.subtract_neighbors:
                 padding_of_initial_guess_range = 0
             else:
@@ -1561,7 +1566,7 @@ class Segment_GB_Searcher:
         ind = 0
         while current_SNR > self.SNR_threshold and ind < self.max_signals_per_window:
             ind += 1
-            search = GB_Searcher(tdi_fs_search,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination)
+            search = GB_Searcher(tdi_fs_search,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination, window=self.window)
 
             start = time.time()
             if ind <= len(initial_guess):
@@ -1634,7 +1639,7 @@ class Segment_GB_Searcher:
             #global optimization of found sources inside the window
             if len(found_sources_inside) > 0:
                 tdi_fs_subtracted = tdi_subtraction(self.tdi_fs, found_sources_outside, search.fgb, self.waveform_args['tdi_generation'], self.channel_combination)
-                search_out_subtracted = GB_Searcher(tdi_fs_subtracted,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination)
+                search_out_subtracted = GB_Searcher(tdi_fs_subtracted,self.Tobs, lower_frequency, upper_frequency, self.waveform_args, dt=self.dt, channel_combination=self.channel_combination, window=self.window)
                 total_boundaries = deepcopy(search_out_subtracted.boundaries)
 
                 for i in range(3):
@@ -1780,7 +1785,7 @@ class GB_pe:
             )
         }
 
-        search = GB_Searcher(self.tdi_fs, self.Tobs, self.lower_frequency, self.upper_frequency, self.waveform_args, dt=self.dt)
+        search = GB_Searcher(self.tdi_fs, self.Tobs, self.lower_frequency, self.upper_frequency, self.waveform_args, dt=self.dt, window=self.window)
         # injected mean
         mean = scaleto01(self.initial_parameters, search.boundaries)
         
@@ -2096,6 +2101,7 @@ class GB_pe:
             self.tdi_fs, self.Tobs,
             self.lower_frequency, self.upper_frequency,
             self.waveform_args, dt=self.dt,
+            window=self.window
         )
 
         initial_params = np.atleast_2d(self.initial_parameters)

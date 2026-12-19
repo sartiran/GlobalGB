@@ -16,12 +16,13 @@ def main(argv=None):
         config=config,
     )
     runner.load_data()
+    window = getattr(config, "window", None)
     fgb = JaxGB(
     orbits=runner.waveform_args["orbits"],
     t_obs=runner.waveform_args["Tobs"],
     t0=runner.waveform_args["t0"],
     n=1024,
-    window=jaxgb_window(config.dt, 1024)
+    window=jaxgb_window(config.dt, 1024, window)
     )
     # load found sources h5 file
     with h5py.File('/home/stefan/LDC/Mojito/found_signals/GB_EMRI/GB/found_signals_Mojito_SNR_threshold_9_seed1.h5', 'r') as f:

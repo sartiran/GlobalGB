@@ -63,12 +63,13 @@ def main(argv=None):
     found_sources_df = pl.DataFrame(found_sources, schema=PARAM_NAMES)
     found_sources_df = found_sources_df.sort('Frequency')
 
+    window=getattr(config, "window", None)
     fgb = JaxGB(
     orbits=runner.waveform_args["orbits"],
     t_obs=runner.waveform_args["Tobs"],
     t0=runner.waveform_args["t0"],
     n=int(2**10),
-    window=jaxgb_window(config.dt, int(2**10))
+    window=jaxgb_window(config.dt, int(2**10), window)
     )
 
     try:
@@ -185,7 +186,8 @@ def main(argv=None):
         runner.tdi_fs, runner.Tobs,
         frequency_range[0], frequency_range[1],
         runner.waveform_args, dt=config.dt,
-        channel_combination=config.channel_combination
+        channel_combination=config.channel_combination,
+        window=window
     )
     # search.plot(injected_sources_t0)
     # snr = []

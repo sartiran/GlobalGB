@@ -381,6 +381,7 @@ class GBMatchingPipeline:
         #Simon
         #Read the orbits path, if the config file does not contain it, set it to "".
         self.orbitspath = getattr(self.config, "orbits_path", "")
+        self.window = getattr(config, "window", None)
  
     def setup(self, data_path: Optional[str] = None):
         """Initialize data loader, waveform generator, and matcher."""
@@ -431,7 +432,7 @@ class GBMatchingPipeline:
             t_obs=self.loader.Tobs,
             t0=self.loader.t0,
             n=int(2**10),
-            window=jaxgb_window(dt, int(2**10))
+            window=jaxgb_window(dt, int(2**10), self.window)
         )
         
         self.waveform_calc = WaveformCalculator(
@@ -550,7 +551,8 @@ class GBMatchingPipeline:
                 't0': self.loader.t0
             },
             dt=self.config.dt,
-            channel_combination=self.config.channel_combination
+            channel_combination=self.config.channel_combination,
+            window=self.window
         )
         
         dfs = results.to_dataframes()
@@ -572,7 +574,7 @@ def main():
     # Parse command line arguments
     config_dict = load_config()
     config = GBConfig(config_dict)
-
+    window=getattr(config, "window", None)
     loader = LISADataLoader(config=config)
     loader.load(
         data_path=config.data_path,
@@ -672,7 +674,8 @@ def main():
             't0': pipeline.loader.t0
         },
         dt=pipeline.config.dt,
-        channel_combination=pipeline.config.channel_combination
+        channel_combination=pipeline.config.channel_combination,
+        window=window,
     )
 
     found_sources_df = pl.DataFrame(found_sources, schema=PARAM_NAMES)
